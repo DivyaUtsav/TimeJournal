@@ -443,7 +443,6 @@
         return response.json();
     }
 
-    //TODO: Refactor renderActivityGrid to handle subcategorical activities with expand/collapse functionality.
     function renderActivityGrid(activityTree) {
         const grid = document.getElementById('activityGrid');
         grid.innerHTML = '';
@@ -548,36 +547,23 @@
                 return;
             }
 
-            const allActivities = rows.filter(row => row[1] && row[2]).map(row => {
-                parent= row[0] || '';   //Column A
-                code= row[1];              //Column B
-                activity: row[2]
+            const allActivities = rows.filter(row => row[1] && row[2]).map(row => ({
+                code: row[1],       // Column B: activity code (e.g. "A", "Aa", "Ba")
+                activity: row[2]    // Column C: activity display name
+            }));
 
-                return{
-                    parent: parent,
-                    code: code,
-                    activity: row[2]
-                };
-            });
-            const parentActivities = [];
-            const childActivities = [];
-
-            allActivities.forEach(activity => {
-                // If parent is empty or equals code, it's a parent activity
-                if (!activity.parent || activity.parent === activity.code) {
-                    parentActivities.push(activity);
-                } else {
-                    childActivities.push(activity);
-                }
-            });
-
-            // Store all activities for later use
+            // Store all activities for later use (needed by fillTimeSlot via selectedActivity)
             activities = allActivities;
 
-            // Create hierarchical structure
-            const activityTree = parentActivities.map(parent => ({
-                ...parent,
-                children: childActivities.filter(child => child.parent === parent.code)
+            // Derive hierarchy from the code itself:
+            //   Single uppercase letter  (A, B, C...)  → top-level category
+            //   Multi-char code          (Aa, Ab, Ba…) → subcategory; parent = code[0]
+            const categories    = allActivities.filter(a => /^[A-Z]$/.test(a.code));
+            const subcategories = allActivities.filter(a => a.code.length > 1);
+
+            const activityTree = categories.map(cat => ({
+                ...cat,
+                children: subcategories.filter(sub => sub.code[0] === cat.code)
             }));
 
             renderActivityGrid(activityTree);
@@ -586,31 +572,6 @@
         } catch (err) {
             showStatus('Error loading activities: ' + err.message, 'error');
         }
-    }
-
-    // function renderActivityGrid() {
-    //     const grid = document.getElementById('activityGrid');
-    //     grid.innerHTML = '';
-
-    //     activities.forEach(activity => {
-    //         const button = document.createElement('div');
-    //         button.className = 'activity-button';
-    //         button.innerHTML = `
-    //                     <div class="activity-code">${activity.code}</div>
-    //                     <div class="activity-name">${activity.activity}</div>
-    //                 `;
-    //         button.onclick = () => selectActivity(activity, button);
-    //         grid.appendChild(button);
-    //     });
-    // }
-
-    function selectActivity(activity, button) {
-        document.querySelectorAll('.activity-button').forEach(btn => {
-            btn.classList.remove('selected');
-        });
-
-        button.classList.add('selected');
-        selectedActivity = activity;
     }
 
     async function loadTimeWindow() {
